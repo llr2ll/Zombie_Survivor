@@ -269,7 +269,7 @@ export const BALANCE = {
   window: {
     glass: 4, // vida do vidro (com a pancada de zombies.bash, ~2 pancadas)
     climb: 1.5, // segundos que o zumbi leva para pular para dentro (dá tempo de acertar)
-    reach: 1.4, // distância da janela, por dentro, para barricar
+    reach: 2.4, // até que distância da parede da janela, por dentro e de frente para ela, dá para barricar (cabe um móvel no meio)
     prefer: 1, // o zumbi só troca a porta pela janela se ela estiver pelo menos 1 m mais perto
   },
   radio: { reach: 1.2 }, // distância para pegar o rádio de volta (o rádio marca a casa-base)
@@ -304,10 +304,14 @@ export const BALANCE = {
   juice: {
     // tremor de tela: quanto a câmera balança (metros) em cada caso; scale 0 desliga todos. Só treme a tela de quem está perto (radius)
     shake: { scale: 1, explosion: 0.45, crash: 0.4, runover: 0.18, shotgun: 0.1, heavyHit: 0.12, stomp: 0.1, scream: 0.25, time: 0.3, radius: 25 },
+    // vibração no celular e no controle: milissegundos para quem está em cima do impacto, menos quanto mais longe (some em radius m;
+    // abaixo de min ms não vibra); shot = só quem atira (a espingarda usa a linha de cima). scale 0 desliga. iPhone não vibra pelo navegador
+    buzz: { scale: 1, explosion: 160, crash: 180, runover: 60, shotgun: 70, heavyHit: 45, stomp: 45, scream: 120, radius: 14, min: 12, shot: { pistol: 18, carbine: 12 } },
     // pausa no impacto: o jogo quase para por alguns segundos (0,04 = 40 ms) nos golpes fortes; 0 desliga. Vale para todos ao mesmo tempo
     hitStop: { heavyHit: 0.04, stomp: 0.04, runover: 0.04 },
     hitFlash: 0.08, // segundos que o zumbi fica branco ao levar golpe
     noiseRing: { min: 7, every: 0.6, time: 0.7, alpha: 0.28, color: 0xfff1c8 }, // anel de barulho: só a partir de 7 m (99 desliga) · no máx. 1 por lugar a cada 0,6 s · duração · opacidade · cor
+    bloodWash: 30, // segundos para a tempestade lavar uma mancha de sangue ao ar livre (chuva comum: ~55 s; dentro de casa não lava; 0 = nunca)
     muzzleGlow: { radius: 3.2, time: 0.07, alpha: 0.5, color: 0xffd58a }, // clarão do tiro no chão, só à noite: raio · duração · força · cor
   },
 }

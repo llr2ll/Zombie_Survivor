@@ -8,7 +8,7 @@ import { has } from './levels'
 // - De dentro da casa, perto de uma entrada, Usar prega tábuas do estoque do grupo: barricar, consertar, reforçar.
 // - Porta barricada só segura zumbis (gente e tiro passam pela fresta); zumbi encostado bate até quebrar.
 // - Janela: zumbi atrás de alguém lá dentro vai pela janela se ela for mais perto que a porta; bate na barricada (se houver),
-//   quebra o vidro e pula para dentro (leva alguns segundos). Janela quebrada continua quebrada.
+//   quebra o vidro e pula para dentro (leva alguns segundos, com o corpo passando pelo vão). Janela quebrada continua quebrada.
 // Estado por entrada (id = posição): continua lá quando o chunk sai e volta. Números em balance.js · barricade, window.
 const B = BALANCE.barricade, W = BALANCE.window, Z = BALANCE.zombies
 const COST = { build: B.build.planks, repair: B.repair.planks, reinforce: B.reinforce.planks }
@@ -49,12 +49,17 @@ export function CreateBarricades({ scene, fx, inv, say, sfx, tasks, impact, xp =
   const usable = new Map() // id da janela -> ponto onde se cai ao pular para dentro (null = móvel, escada ou parede na frente: não dá)
   let scanT = 0, warnT = 0
 
-  // entrada ao alcance de quem está dentro da casa (térreo): porta ou janela, a mais perto
+  // entrada ao alcance de quem está dentro da casa (térreo): porta ou janela, a mais perto em que ainda há o que fazer
   function entryFor(p) {
     if (p.dead || p.vehicle || (p.lv || 0) !== 0 || !PointInBuilding(p.x, p.z)) return null
     let best = null, bd = Infinity
-    for (const d of DoorsNear(p.x, p.z, B.reach)) { const dd = Math.hypot(d.x - p.x, d.z - p.z); if (dd < bd) { bd = dd; best = doorEntry(d) } }
-    for (const w of WindowsNear(p.x, p.z, W.reach + 1)) { const en = winEntry(w), i = inside(en), dd = Math.hypot(i.x - p.x, i.z - p.z); if (dd < W.reach && dd < bd) { bd = dd; best = en } }
+    const take = (en, dd) => { if (dd < bd && actionOf(en)) { bd = dd; best = en } }
+    for (const d of DoorsNear(p.x, p.z, B.reach)) take(doorEntry(d), Math.hypot(d.x - p.x, d.z - p.z))
+    for (const w of WindowsNear(p.x, p.z, W.reach + 1.5)) {
+      // na frente da janela, por dentro, a até W.reach da parede (cabe um móvel entre o jogador e a janela)
+      const depth = (w.x - p.x) * w.nx + (w.z - p.z) * w.nz, lat = Math.abs((p.x - w.x) * w.nz - (p.z - w.z) * w.nx)
+      if (depth > 0 && depth <= W.reach && lat <= w.w / 2 + 0.7) take(winEntry(w), Math.hypot(depth, lat))
+    }
     return best
   }
   function actionOf(en) {
@@ -182,7 +187,6 @@ export function CreateBarricades({ scene, fx, inv, say, sfx, tasks, impact, xp =
     let wn = wins.get(en.id)
     if (!wn) wins.set(en.id, (wn = { id: en.id, glass: W.glass, broken: false, en, hole: null, b: null }))
     if (bar || !wn.broken) {
-      e.climbT = 0
       if ((e.winT = (e.winT || 0) - dt) > 0) return HOLD
       e.winT = rnd(Z.bash.every[0], Z.bash.every[1])
       if (bar) { hit(bar, force(e)); return HOLD }
@@ -196,11 +200,12 @@ export function CreateBarricades({ scene, fx, inv, say, sfx, tasks, impact, xp =
       }
       return HOLD
     }
-    // janela aberta: pula para dentro
-    if ((e.climbT = (e.climbT || 0) + dt) < W.climb) return HOLD
-    const i = usable.get(en.id) || inside(en)
-    Object.assign(e, { x: i.x, z: i.z, lx: i.x, lz: i.z, lv: 0, climbT: 0, ent: null, entT: 0.6 })
-    sfx('bodyfall', { x: i.x, z: i.z })
+    // janela aberta: pula para dentro. A horda leva o corpo pelo vão (e.climb): apoia no parapeito, sobe e mergulha
+    if (!e.climb) {
+      const i = usable.get(en.id) || inside(en), fl = FloorAt(i.x, i.z, en.y)
+      e.climb = { x0: e.x, z0: e.z, y0: e.fy ?? en.y, xm: en.x + en.ox * 0.45, zm: en.z + en.oz * 0.45, x1: i.x, z1: i.z, y1: fl ? fl.y : en.y, t: 0, time: W.climb } // de onde está → encostado no parapeito → lá dentro
+      e.ent = null; e.entT = W.climb + 0.6
+    }
     return HOLD
   }
 
@@ -222,6 +227,12 @@ export function CreateBarricades({ scene, fx, inv, say, sfx, tasks, impact, xp =
     },
     // texto do botão Usar (celular) perto de uma entrada
     label(p, ready = false) { const en = entryFor(p), a = en && actionOf(en); return a && (!ready || inv.tabuas >= COST[a]) ? `${LABEL[a]} (${COST[a]})` : '' },
+    // do lado de fora, encostado numa porta ou janela que dá para barricar (e com tábuas): aviso de que é por dentro
+    hint(p) {
+      if (p.dead || p.vehicle || (p.lv || 0) !== 0 || PointInBuilding(p.x, p.z)) return ''
+      const near = (en) => { const a = actionOf(en); return a && inv.tabuas >= COST[a] && (p.x - en.x) * en.ox + (p.z - en.z) * en.oz > 0 }
+      return DoorsNear(p.x, p.z, 1.8).some((d) => near(doorEntry(d))) || WindowsNear(p.x, p.z, 1.8).some((w) => near(winEntry(w))) ? '🪵 Barricar: só por dentro' : ''
+    },
     // zumbi encostado numa porta barricada bate nela; true = bateu
     bash(e) {
       if ((e.lv || 0) !== 0) return false
@@ -253,7 +264,7 @@ export function CreateBarricades({ scene, fx, inv, say, sfx, tasks, impact, xp =
       const en = e.ent
       if (!en) return null
       const o = outside(en)
-      if (Math.hypot(o.x - e.x, o.z - e.z) > 0.55) { e.climbT = 0; return o }
+      if (Math.hypot(o.x - e.x, o.z - e.z) > 0.55) return o
       return atWindow(e, en, dt)
     },
     update(dt) {

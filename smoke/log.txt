@@ -1,12 +1,12 @@
 [0s] 1/4 compilando o jogo…
 [1s] 2/4 subindo relay e página…
 [2s] 3/4 abrindo o jogo no navegador sem tela…
-[9s]    sala DFAC aberta no relay
-[112s] 4/4 jogando 60 s…
-[144s]    captura 02-inicio.jpg
-[200s]    captura 03-acao.jpg
-[221s]    captura 04-noite.jpg
-[235s]    captura 05-fim.jpg
-[248s]    HUD: {"topo":"🌙 Noite 1/2 · 🧟 30\nPontos 0\n🪵 0 🩹 0\n🌙 00:10 · Limpo","jogadores":"🔫 Jogador 1 · Nv 1 · Espingarda 6/30 · 0 abates\nGranada 3s\n🪕 Celular · Nv 1 · Alaúde · 0 abates\nCanção de cura 9s\n🔮 Controle 1 · Nv 1 · Mana 100 · 0 abates\nNova de gelo 6s"}
+[6s]    sala VLLL aberta no relay
+[77s] 4/4 jogando 60 s…
+[105s]    captura 02-inicio.jpg
+[171s]    captura 03-acao.jpg
+[196s]    captura 04-noite.jpg
+[213s]    captura 05-fim.jpg
+[228s]    HUD: {"topo":"🌙 Noite 1/2\n🧟 31\n⭐ 0\n🪵 0 🩹 0\n🌙 00:10 · Limpo","jogadores":"🔫\nJogador 1\nNV 1\nEspingarda 6/30Granada 2s\n🪕\nCelular\nNV 1\nAlaúdeCanção de cura 8s\n🔮\nControle 1\nNV 1\nMana 100Nova de gelo 6s"}
 
 PASSOU

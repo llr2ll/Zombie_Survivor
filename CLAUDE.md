@@ -10,7 +10,7 @@ O `README.md` descreve cada sistema em detalhe. Para o dono, a explicação leig
 ## Quem é o dono e como falar com ele
 - Não lê código. Todo o código foi escrito por IA. Ele testa jogando.
 - Português do Brasil, frases curtas, sem jargão. Termo técnico → explique em uma frase.
-- Testa no GitHub Codespaces: `npm run server` (relay, porta 8080) + `npm run dev` (Vite, porta 5173), celulares como controle.
+- Testa no GitHub Codespaces com `npm start` (relay na porta 8080 + Vite na 5173, juntos), celulares como controle.
 - **Antes de qualquer etapa que altere arquivos**: diga em até 5 linhas o que vai mudar e espere o "ok".
 - Toda mudança chega como pull request em `llr2ll/Zombie_Survivor` (antes `llr2ll/Game`; o GitHub redireciona o nome antigo). **Nunca** faça push direto na `main`.
 - Na dúvida entre abordagens: pergunte com opções e marque sua recomendação.
@@ -18,12 +18,14 @@ O `README.md` descreve cada sistema em detalhe. Para o dono, a explicação leig
 ## Como rodar
 ```bash
 npm install
-npm run server   # terminal 1: relay WebSocket (porta 8080; muda com PORT=...)
-npm run dev      # terminal 2: jogo (porta 5173)
+npm start        # relay WebSocket (porta 8080; muda com PORT=...) + jogo (porta 5173) juntos; Ctrl+C para os dois
+npm run server   # só o relay
+npm run dev      # só o jogo
 npm run build    # gera dist/ (para hospedar)
 ```
-Endereço do servidor da sala no navegador: `VITE_WS_URL` se existir; senão `ws(s)://<mesmo host>:8080` (`RelayURL` em `src/engine/net/link.js`).
-No ar (Netlify/Pages): `VITE_WS_URL=wss://paroquia-relay.SEU_USUARIO.workers.dev` aponta para o Cloudflare Worker em `worker/`.
+Endereço do servidor da sala no navegador (`RelayURL` em `src/engine/net/link.js`): `VITE_WS_URL` se existir; no `npm run dev`, o mesmo endereço
+da página + `/ws` (o Vite repassa para `localhost:8080`, ou `PORT`: `server.proxy` em `vite.config.js`; no Codespaces só a porta 5173 precisa estar
+aberta); na versão compilada, `ws(s)://<mesmo host>:8080`.
 Celular e tela conversam **direto** (WebRTC); o servidor só apresenta os dois e é o plano B (detalhes em "Fatos": Conexão direta).
 Deploy passo a passo em `docs/DEPLOY.md`.
 
@@ -43,7 +45,7 @@ Deploy passo a passo em `docs/DEPLOY.md`.
   abre no Chromium sem tela, entra 1 teclado (aperta W: entra sozinho; Atirador; aperta D e A no menu) + 1 celular simulado (conexão direta:
   confere ⚡ direto na vaga e no celular; troca para Bardo com ▶ ▶) + 1 celular `?direto=0` (plano B pelo servidor: troca a classe e é tirado no ✕)
   + 1 controle de videogame de mentira (`navigator.getGamepads` trocado; entra com A, ▶ ◀ no direcional, fica Mago; cada botão fica apertado até o efeito aparecer — sem GPU um quadro pode levar segundos), confere as classes, joga 60 s (anda, atira, habilidades, carro, noite),
-  aperta Esc e confere a volta ao menu. **Falha se aparecer qualquer `console.error` ou erro de página.** Capturas e log em `smoke/` (versionados: o PR mostra as capturas).
+  aperta Esc (menu da partida; o celular mostra a pausa), pede para voltar e o celular vota SIM (2 de 3) → confere a volta ao menu. **Falha se aparecer qualquer `console.error` ou erro de página.** Capturas e log em `smoke/` (versionados: o PR mostra as capturas).
   Script: `scripts/smoke.mjs`. Sem GPU o jogo roda a 1–2 FPS → 60 s reais ≈ 6 s de jogo. Pega erro de carregar/iniciar/botões, não bugs de longo prazo.
 - `docs/TESTE-MANUAL.md` — checklist de 5 min que o dono roda depois de cada PR (inclui anotar FPS). Peça para ele rodar.
 - FPS real só vale na máquina do dono. Nunca tire conclusão de desempenho pelo smoke.
@@ -52,13 +54,10 @@ Deploy passo a passo em `docs/DEPLOY.md`.
 Regra: **imports só descem** — `src/games/<jogo>` → `src/shared` → `src/engine` (verificado por `npm run check`).
 `engine` não sabe que existem zumbis nem classes. `shared` = peças prontas que os 3 jogos podem usar. `games/survivor` = regras deste jogo.
 ```
-index.html, main.css      página do jogo (tela) + HUD → carrega src/games/survivor/main.js
-controller.html           página do celular (controle) → carrega src/engine/input/phone.js
-server/server.js          servidor local (Codespaces/dev): cria sala (4 letras), apresenta tela ↔ celular (rtc/ice) e é o plano B
-worker/                   Cloudflare Worker (produção): mesma lógica do server.js; deploy gratuito (ver docs/DEPLOY.md)
-  src/index.js            entrada do Worker: redireciona todo WebSocket para o Hub
-  src/hub.js              Durable Object Hub: gerencia salas com hibernação de WebSocket
-  wrangler.toml           configuração do Worker (nome, binding do DO)
+index.html, main.css      página do jogo (tela) + HUD (pílulas, cartões, caixas de diálogo .dlg, menu #pause) → carrega src/games/survivor/main.js
+public/fonts/             letras Cinzel (títulos) e Marcellus (texto) + licenças OFL (livres para jogo pago); números: 'Num' (serifada do sistema)
+controller.html           página do celular (controle; mesmas cores da TV) → carrega src/engine/input/phone.js
+server/server.js          servidor da sala (WebSocket): cria sala (4 letras), apresenta tela ↔ celular (rtc/ice) e é o plano B
 scripts/                  smoke.mjs (teste no navegador sem tela), check.mjs (camadas, mundo, caches, replay), sim.mjs (replay), *-fingerprint.txt
 smoke/                    capturas + log do último npm run smoke
 docs/                     COMO-FUNCIONA (leigo), TESTE-MANUAL (checklist), GAME-DESIGN (direção criativa)
@@ -77,7 +76,7 @@ src/engine/               genérico
                           cada vaga escolhe uma opção com ◀ ▶ (choices vêm do jogo); setSubtitle(); [data-nojoin] = área que não faz o teclado entrar
 src/shared/               peças prontas
   characters/             player.js (esqueleto/animação; p.knocked = caído por um instante), looks.js (visual), kits.js (armas + IK), player-movement.js
-  creatures/zombie-model.js  humanoide articulado (12 variações), base dos zumbis; look(material), e.puff (encher o peito)
+  creatures/zombie-model.js  humanoide articulado (12 variações), base dos zumbis; look(material), e.puff (encher o peito), e.vault (pular janela)
   worldgen/               mundo: layout.js (estradas), town.js, city-lots.js, buildings.js, buildings-registry.js (portas, andares),
                           generator.js (monta um chunk), map.js (descritor do chunk), climate.js, signs*.js, names.js, water*.js,
                           sidewalk.js (altura do chão), terrain.js, roadwear.js, props.js, poles.js, streetlights.js, assets*.js …
@@ -103,9 +102,10 @@ src/games/survivor/       este jogo
   fuel.js                 gasolina (J8): carro gasta andando, abastecer com ⛽, bomba do posto (alarme), gasolina inicial dos carros
   siege.js                cerco (J5b): conta as noites, avisos do rádio, picos da horda, vitória no amanhecer do 3º dia
   tasks.js                "parado fazendo algo" (revistar, desmontar, barricar): cancelamento, barulho por segundo, anel de progresso
-  bots.js                 ?bots=1..3: jogadores do computador SÓ PARA TESTE (contrato do celular; tecla B espalha/junta)
+  bots.js                 ?bots=1..3: jogadores do computador SÓ PARA TESTE (contrato do celular; tecla B espalha/junta; só no dev)
   enemies/zombies.js      IA da horda: visão, audição, agarrão, renascer; especiais (e.kind): Berrador (J9), Labrego e Escoitador (J10)
-  ui/hud.js               placar da partida (+ painel do achado raro e do resultado)
+  ui/hud.js               placar da partida: pílulas, cartão de cada jogador, mensagens em caixa (Dialog, Parts), achado, resultado, cartas da TV
+  ui/pause.js             menu da partida (Esc · Start · ☰ no celular): pausa para todos, desenho dos controles, QR, votação para voltar
   ui/collection.js        tela "Coleção" no menu (botão ⭐ ou tecla C)
   ui/cercos.js            escolha do cerco no menu (◀ ▶ ou Q/E; só os liberados)
 ```
@@ -114,7 +114,7 @@ src/games/survivor/       este jogo
 - Avisos (`engine/core/events.js`): o mundo emite `door-open`, `door-close`, `thunder`, `splash`, `vehicle-spot`; o jogo decide o som/carro.
 - Funções passadas ao motor: `CreateChunks({ scene, colliders, size, generate, onLoad, onUnload, afterUnload })`, `SetDeepTest` (água funda),
   `SetIndoorRoute` (zumbi pela porta/escada), `SetIndoorTest` (parede abafa som). Lobby recebe `choices`, `sound`, `subtitle`. Teclado, as teclas extras.
-  As regras recebem `hooks` do `main.js`: `night`, `loaded`, `shake`, `clock`/`setClock` (hora do dia do clima, 0..1; `climate.time` aceita escrita).
+  As regras recebem `hooks` do `main.js`: `night`, `loaded`, `shake`, `rain` (chuva agora, 0..1), `clock`/`setClock` (hora do dia do clima, 0..1; `climate.time` aceita escrita).
 - `shared` pode importar `shared` (ex.: `creatures/zombie-model` usa `SoleDepth` de `characters/player`; `fx/gore` usa `worldgen`).
 
 **Estado e memória (F2)** — o que é instância e o que continua único:
@@ -141,24 +141,31 @@ Fora do balance de propósito: câmera/split screen, carros (`shared/vehicles/mo
 Teclado e celular usam exatamente o mesmo formato. Não mude sem pedir.
 - `game.setInput(id, { mx, mz, ax, az, run, fire })` — mover (-1..1), mirar (-1..1; mirar inclinado = ataca), correr 0/1, `fire` só no mouse.
 - `game.act(id, ação)` — `b1` `b2` `b3` (botões da classe) · `shove` · `use` (carro) · `jump` · `reload` · `swap` · `carbine` `shotgun` `pistol` · `up1` `up2` `up3` (carta).
+  Ações do menu da partida (o `main.js` trata, não chegam às regras): `menu` (☰ abre/fecha) · `resume` · `quit` (pede a votação) · `yes` `no` (vota).
+  Com o menu aberto, nenhuma outra ação chega ao jogo. Teclado: Esc abre/fecha, Y/N votam. Controle: Start abre/fecha; no menu B fecha e Y pede
+  para voltar; na votação A sim, B não.
   Teclado: com cartas na tela, 1/2/3 escolhem a carta (tradução no `main.js`); sem cartas, trocam a arma.
 - Celular → relay: `{t:'join', code, name}`, `{t:'in', mx, mz, ax, az, run}` a cada 33 ms, `{t:'act', a}`.
   Com a conexão direta aberta, `in` e `act` (e tudo da tela → celular) vão pelo WebRTC com o mesmo formato; o servidor só passa
   `rtc` (oferta/resposta) e `ice` (endereços). `ConnectHost` entrega ao jogo igual de onde vier (+ `onLink(id, direto)`).
-- Tela → celular: `{t:'state', hp, max, cls, w, btn, car, dead, st, time, score, held, rv, u, inv, up}` a cada 0,15 s; `hit`, `lobby`, `kick`, `closed`.
+- Entrou no meio da partida (celular ou controle): nasce ao lado de alguém do grupo (`beside` em `survival.js`, o mesmo lugar do amanhecer);
+  `game.sync(id)` manda o `state` na hora e, com o menu aberto, o `main.js` manda o `menu` (com a pausa o jogo não roda e o estado não sairia).
+- Tela → celular: `{t:'state', hp, max, cls, w, btn, car, dead, st, time, score, held, rv, u, inv, up}` a cada 0,15 s; `hit`, `lobby`, `kick`, `closed`;
+  `{t:'menu', open, vote}` = menu da partida aberto (pausa); `vote` = 0 ou `{ by, yes, need, total, left, mine }` (mine: 'yes'/'no'/'').
+  `{t:'buzz', ms}` = vibrar ms (tiro, explosão…: `buzz()`/`impact()` em `survival.js`, números em `balance.js · juice.buzz`).
   `up` = cartas para escolher (`[[título, texto], …]`, ou 0); tocar numa manda `{t:'act', a:'up1'|'up2'|'up3'}`. `cls` traz o nível ("🔫 Atirador · Nv 2").
   `u` = texto do botão Usar (🤝 Levantar/🩹 Levantar já/💪 Levantar sozinho · 🪵 Barricar/🔨 Consertar/🪵 Reforçar · 🔍 Revistar/🪚 Desmontar ·
-  ⛽ Abastecer/⛽ Bomba); `w` ganha " · ⛽ 1,2/3" dentro do carro;
+  ⛽ Abastecer/⛽ Bomba · "🪵 Barricar: só por dentro" = aviso, do lado de fora de uma entrada, sem carro perto); `w` ganha " · ⛽ 1,2/3" dentro do carro;
   `inv` = estoque do grupo; `rv` = segundos que o caído ainda espera ajuda (-1 = fora até o amanhecer).
   `use`: aliado caído → barricada (se há tábuas) → móvel → rádio (pôr/pegar) → aviso "precisa de tábuas" → bomba do posto / abastecer
   (se há ⛽ e o tanque não está cheio) → carro. Caído: só `use` (solo).
 - No menu: celular manda `{t:'act', a:'prev'|'next'}` para trocar a classe (o `main.js` manda para `lobby.pick` só na fase de menu);
-  a tela manda `{t:'lobby', slot, total, pick}` (pick = texto da classe escolhida). `game.addPlayer(id, nome, vaga, classe)`.
+  a tela manda `{t:'lobby', slot, color, total, pick}` (pick = texto da classe escolhida; color = cor da vaga, a mesma do anel no chão). `game.addPlayer(id, nome, vaga, classe)`.
 - Jogador do teclado tem id `'local'`. Bots de teste têm id `bot1`…`bot3` e usam o mesmo contrato (`games/survivor/bots.js`).
 - Controle de videogame (J14): id `pad0`…`pad3`; `engine/input/gamepad.js` lê a cada quadro e entrega `input` (stick esquerdo = mx/mz,
   direito = ax/az, LT ou L3 = run) e `button` (nomes do padrão). O `main.js` traduz: A jump · B shove · X use · LB b1 · RB b2 · Y b3 ·
   direcional ◀ ▲ ▶ = up1/up2/up3 (cartas, mostradas na TV). No menu: qualquer botão entra (`lobby.addPad`), ◀ ▶ trocam a classe, Start começa.
-  Mensagens das regras para "celulares" com id `pad…` não vão ao relay: `hit` vira tremida (`rumble`), o resto é ignorado.
+  Mensagens das regras para "celulares" com id `pad…` não vão ao relay: `hit` e `buzz` viram tremida (`rumble`), o resto é ignorado.
 
 ## Decisões tomadas (não reabra sem perguntar ao dono)
 - Multiplayer local e online. Online, por enquanto = modelo Jackbox: amigos remotos assistem pela transmissão (Discord ou Steam Remote Play Together)
@@ -216,15 +223,37 @@ Não implementar online com uma tela por jogador. Não mexer na câmera (exceç�
 - Velocidades: andar 4,4 m/s, correr 7,6, mirando 3,1 (`player-movement.js`); sedã 23 m/s, picape 20, jipe 19 (`vehicles/models.js`).
 - Raio do barulho que atrai zumbis: tiro 30 m (pistola 22), granada 38, música do Bardo 18, onda 12, dardo 9, katana 7,
   carro andando 18, correr 8, andar 3. A noite muda visão (16 → 9 m) e quantidade (×1,3). Chuva e neblina não afetam os zumbis.
+- **Sangue e chuva (PR sangue-chuva):** cada mancha (`gore.js`, anel de instâncias) guarda se está ao ar livre (fora de casa; face de
+  fora das paredes) e quanto resta dela. `gore.update(dt, chuva)` encolhe as de fora até sumirem: `juice.bloodWash` s na tempestade
+  (chuva 1), ~55 s na chuva comum (0,55). Olha 200 manchas por quadro (barato). A chuva chega pelas regras: `hooks.rain()` (`climate.rain`).
+  Sem chuva nada some (só quando o anel de 2.500 dá a volta). Só visual: replay igual.
+- **Pulo em móveis (PR pulo-nos-moveis):** pulando, obstáculo baixo (`h`) é ignorado enquanto os pés estão acima dele; descendo com o
+  centro dentro da caixa, `resolve` (`collision.js`) leva para o lugar livre mais perto (4 lados da caixa, depois anéis até 2,4 m) sem
+  parede no meio (`wallBetween`); sem lugar livre, fica onde está e sai andando. Antes saía pelo lado mais perto mesmo que fosse a
+  parede: atravessava e caía fora da casa (20 de 59 pulos no teste; agora 0 de 261). Não dá para ficar em cima de móvel (de propósito:
+  o zumbi não alcançaria).
+- **Caminho dos zumbis (PR zumbis-presos):** no desvio e no A* (`pathing.js`), porta de casa que não é a da rota conta como parede
+  (`DoorAt` em `collision.js`; a da rota fica a até 2,5 m do ponto da rota). Na soleira de uma casa que não é a do alvo, `ChaseTarget`
+  manda terminar de sair (ponto na frente da porta) antes de seguir. Preso = andou pouco em 0,6 s **ou** não chegou 0,5 m mais perto
+  do destino em 2 s (andar em círculo numa ponta de terra na água não era pego). Travou de novo seguindo o caminho do A*: passo de lado
+  e outro A* dali (o A* testa a água só no centro de cada quadrado de 1,2 m; um fio de água funda no trecho prendia o zumbi para sempre,
+  e recalcular do mesmo lugar dava o mesmo caminho). Antes: zumbi girando na porta por minutos e zumbis do cerco presos na beira do
+  lago perto da largada (-36, 2).
 - **Saque (J3):** `buildings.js` registra cada móvel no protótipo da casa (`pr.spots`: centro, frente, andar, tipo, cômodo); o gerador converte
   para o mundo (`b.spots`, id = posição + andar, estável ao recarregar) e `SpotsNear(x, z, andar, r)` (registro de casas) devolve os próximos.
   O que foi revistado/desmontado fica em `loot.js` (Map por id) até `game.clear()`. Desmontar não some com o móvel (ele faz parte da malha da casa).
 - **Barricadas (J4):** colisor com `only: 'zombie'` (motor: `resolve` ignora para outros tipos) e `door: true` (A* trata como porta)
   e `h: 1` (tiro e visão passam). `DoorsNear`/`HasBuilding` no registro de casas; `door.lock` = zumbi não abre a porta. Estado por porta
   (id = posição) em `barricades.js`; o desenho e o colisor saem/voltam com a casa. Zumbi em perseguição encostado bate (`ctx.bash`).
+- **Barricar janela e aviso do Usar (PR barricar-janela):** vale de frente para a janela, por dentro, a até `window.reach` (2,4 m) da parede
+  e até meia largura + 0,7 m para o lado (antes: a 1,4 m de um ponto 0,8 m para dentro; com móvel na frente não dava). Entre várias entradas
+  ao alcance, vale a mais perto em que ainda há o que fazer. `game.useLabel(p)` = o que o Usar faz agora (com carro e o aviso por fora,
+  `bars.hint`): o `hud.js` mostra ao lado do cartão de quem joga sem celular ("E" no teclado, "X" no controle).
 - **Janelas (J5a):** `buildings.js` registra as janelas do térreo no protótipo (`pr.windows`: centro na parede, normal para fora, largura);
   o gerador põe no mundo (`b.windows`, id = posição) e `WindowsNear`/`BuildingAt` respondem. A parede continua inteira: o zumbi não passa
-  pela colisão, ele pula (teleporta para dentro depois de `window.climb` s). A horda pergunta `ctx.entry(e, x, z, dt)` antes de andar
+  pela colisão, ele pula: `barricades.js` marca `e.climb` (de onde está → encostado no parapeito → ponto de queda) e a horda (`step` em
+  `zombies.js`) leva o corpo pelo vão em `window.climb` s, sem colisão; o modelo recebe `e.vault` (0..1: sobe, deita para a frente e mergulha).
+  Golpe forte no meio (tropeça/cai/morre) = termina do lado em que estava. Antes ele sumia de fora e aparecia dentro. A horda pergunta `ctx.entry(e, x, z, dt)` antes de andar
   (perseguindo/investigando): alvo numa casa e janela utilizável mais perto que a porta → vai pela janela. Janela com móvel/escada na frente
   não é usada. Vidro quebrado continua quebrado (buraco escuro desenhado por fora). **Ponto de queda** (`landing` em `barricades.js`):
   1,05 m para dentro da face de fora da janela, livre num raio de 0,48 (o zumbi tem 0,42) **e em chão do térreo onde dá para ficar**
@@ -290,6 +319,23 @@ Não implementar online com uma tela por jogador. Não mexer na câmera (exceç�
   Servidor: celular só pode mandar `in`, `act`, `rtc`, `ice` (antes um `join` repetido ocupava outra vaga); mensagem > 64 KB derruba.
   Próximos passos combinados com o dono: servidor da sala num plano grátis na internet (2º PR; onde hospedar o site: decidir) ·
   celular volta sozinho à vaga · Electron pela rede de casa. Amigos longe na Steam: Remote Play Together + controle (J14).
+- **Controle do celular (PR controle-novo):** modos em `#pad[data-mode]`: `wait` (menu), `play`, `msg` (removido/encerrado/desconectado).
+  O fundo de triângulos é um SVG gerado em texto no `phone.js`. **Não usar canvas na abertura do controle:** canvas + JPEG levava 1 s sozinho
+  e 14–19 s com a TV aberta no smoke (a placa de vídeo ocupada); o 2º celular do smoke passava do tempo. Com SVG: 0,1 s, igual ao antigo.
+  Vibração: `vibe()` no `phone.js` não deixa uma vibração curta cortar uma mais forte. Do celular: agarrão (+ pulsos), dano (`hit`), cair,
+  levantar, cartas, toque nos botões. Da TV (`buzz`): cada `impact()` vibra quem está a até `buzz.radius` m (mais fraco longe) e `recoil`
+  vibra só quem atirou com pistola/carbina (a espingarda já é um `impact`). iPhone não vibra pelo navegador (a Apple não deixa).
+- **Tela da partida e menu (PR tela-da-partida):** tudo na TV mede em `em` sobre `--hu` (main.css): 10px numa tela 960×540, cresce com a TV
+  (`min(100vw/96, 100vh/54)`), então a proporção é a mesma em qualquer tela. Mensagens (`st.msg`) viram caixa com título + texto por `Parts()`
+  (hud.js): corta no 1º " — ", ": " ou "! " se o título tiver até 44 letras; curta (≤ 34) = só título; longa sem pausa = só texto.
+  Nomes de jogador passam por `esc()` antes de ir para a tela. Cinzel e Marcellus desenham o 1 como I: a família 'Num' (só algarismos,
+  `unicode-range`) usa Cambria/Times/Liberation/Noto Serif do sistema. Pausa (`pause.isOpen()`): `game.update` e os bots não rodam e o
+  relógio/portas/postes/vento/câmera recebem dt 0 (o replay não usa o main.js: ficou igual). A votação conta em tempo real (20 s), maioria
+  = metade + 1 dos jogadores da partida, quem pede vota sim, bots votam sim, quem sai deixa de contar. Y/N do teclado são capturados antes
+  dos outros atalhos (o N de teste = +1 hora). A biblioteca do QR fixa 300px no estilo: o `pause.js` limpa depois de desenhar.
+  O QR da partida saiu do canto da tela (e a tecla H que o escondia); a linha de atalhos virou o desenho do menu; o FPS foi para baixo.
+- **Teclas de teste** (N +1 hora, K tempo, T desfoque, `?bots=` e B) só existem no `npm run dev` ou num build com `VITE_TEST_KEYS=1`
+  (o smoke compila assim: usa N para chegar à noite). No jogo publicado, o N pularia a noite. M (som) vale sempre.
 - `window.__game` existe só no `npm run dev` (testes automáticos e depuração); a versão compilada não tem.
 - Interiores (`buildings.js`): térreo (cozinha/sala: fogão, balcão, mesa, sofá, cômoda, baú, estante), andar de cima (quarto: cama,
   guarda-roupa, baú, escrivaninha) e sótão das casas de 3 andares (caixotes, barris, sacos, baú). Lojas: prateleiras, balcão, vitrine.
@@ -308,10 +354,42 @@ Decidido: a Etapa 3 vai em 3 PRs — F1 mover pastas + `npm run check` (+ cortar
 F2 estado global → instâncias com `reset()` + caches limpos por distância (medir antes) · F3 `balance.js` + `?bots=3`.
 
 ## Histórico de PRs
-- **apresentador-gratis** — servidor de salas na Cloudflare (Worker + Durable Object), de graça. Mesma lógica do `server/server.js`,
-  portada para a API Web padrão com hibernação de WebSocket (o DO dorme entre mensagens; CPU = zero esperando). Deploy uma vez,
-  `VITE_WS_URL=wss://paroquia-relay.SEU_USUARIO.workers.dev` no Netlify; Codespaces continua com `npm run server`. Passo a passo
-  em `docs/DEPLOY.md`. O jogo não muda (replay igual).
+- **barricar-janela** — bug achado pelo dono ("não consigo pôr barricada nas janelas"): no teclado e no controle não havia aviso nenhum de
+  quando dava para barricar (só o celular mostrava o botão), janela com móvel na frente não deixava e por fora nada acontecia. Agora o cartão
+  de quem joga sem celular mostra o que o Usar faz ("E 🪵 Barricar (2)"), o alcance cobre um móvel no meio e por fora aparece "só por dentro".
+  Replay igual.
+- **janela-animacao** — bug achado pelo dono: o zumbi que entrava pela janela aparecia dentro da casa sem animação. Agora ele se apoia no
+  parapeito, mergulha pelo vão e cai dentro (o mesmo 1,5 s de antes, com o corpo passando); golpe forte no meio do pulo derruba do lado em
+  que estava. Replay atualizado de propósito.
+- **sangue-chuva** — bug achado pelo dono: o sangue não sumia com a chuva (na verdade nunca sumia). Agora a chuva lava aos poucos as
+  manchas ao ar livre (chão e paredes de fora): ~55 s na chuva comum, 30 s na tempestade (`balance.js · juice.bloodWash`). Dentro de casa
+  ficam. Só visual: replay igual.
+- **pulo-nos-moveis** — bug achado pelo dono: pular em cima de móvel encostado na parede jogava o boneco para fora da casa. Agora ele
+  desce no lugar livre mais perto, sem atravessar parede (teste sem tela: 261 pulos em todos os móveis perto da largada, 0 fora da casa;
+  antes 20 de 59). Vale também para zumbi empurrado para dentro de um móvel. Replay atualizado de propósito.
+- **zumbis-presos** — achado no teste geral: zumbis ficavam girando na soleira de casas que estavam entre eles e o alvo e parados na
+  beira do lago perto da largada; o cerco chegava mais fraco. Agora: porta de casa fora da rota conta como parede no desvio, quem está
+  na soleira termina de sair, andar em círculo sem avançar conta como preso e, travando no caminho calculado, dá um passo de lado e
+  recalcula. Medido na mesma partida de 17 min sem tela: presos em porta de outra casa 7 → 0, na beira do lago 5 (até 34) → 2 (saem
+  sozinhos). Replay atualizado de propósito (20 zumbis do cerco na base, antes 12).
+- **entrar-no-meio** — achado no teste geral: quem entrava no meio nascia na largada, longe do grupo (no teste, a 150 m, sozinho à noite);
+  e o celular que entrava com o menu aberto (onde fica o QR) ficava em "Entrando na sala…" até fechar o menu. Agora nasce ao lado de alguém
+  e vê a pausa na hora. Smoke: um 3º celular entra com o menu aberto. Replay igual.
+- **teclas-de-teste** — achado no teste geral: N (+1 hora) funcionava no jogo publicado e pulava a noite (vencia o cerco sem lutar);
+  K, T e `?bots=` também. Agora só no `npm run dev` (ou build com `VITE_TEST_KEYS=1`, o smoke). O menu só mostra "Teste" no dev. Replay igual.
+- **comando-unico** — pedido do dono: `npm start` sobe o servidor da sala e o jogo juntos. Correção: no Codespaces o QR não conectava
+  (cada porta tem um endereço próprio e a 8080 nem estava aberta); agora o `npm run dev` repassa a conexão pela porta do jogo (`/ws`).
+  O site compilado e o smoke continuam iguais. Nenhuma mudança no jogo.
+- **tela-da-partida** — pedido do dono ("muito texto na tela", letra feia, mensagens que saem da tela ou quebram linha): letras Cinzel +
+  Marcellus (OFL, dentro do jogo); placar em pílulas; cartão pequeno por jogador; mensagens, achado raro e resultado em caixas com cantos
+  dourados (título + texto, sem cobrir o meio da tela); cartas da TV de papel. Menu da partida (Esc · Start · ☰ no celular): pausa para todos
+  (decisão do dono), desenho de teclas/controle/celular, QR para entrar no meio, Continuar e Voltar ao menu inicial por votação (maioria,
+  decisão do dono). Celular: botão ☰, tela PAUSADO e SIM/NÃO grandes, títulos na letra nova. Smoke termina pela votação. Replay igual.
+- **controle-novo** — pedido do dono ("controle muito feio" + vibração): o controle do celular ganhou o visual da TV (fundo de triângulos,
+  título pêssego, botões com degrau, sticks desenhados, cor da vaga, recarga em relógio, avisos grandes de agarrado/caído com anel dos
+  segundos, cartas de papel) e vibração (espingarda forte, pistola/carbina leve, explosão/batida/3º golpe/pisão/grito por distância,
+  agarrão em pulsos, cair, levantar, cartas). O controle de videogame treme junto. Mensagens novas: `buzz` e `color` no `lobby`.
+  Mesmos botões no mesmo lugar e mesmos comandos. Replay igual.
 - **conexao-direta** — pedido do dono (sem dinheiro para servidor; site na Netlify e depois Electron na Steam): celular e tela conversam
   direto (WebRTC, sem biblioteca nova); o servidor só apresenta os dois na entrada e fica de plano B se a rede bloquear. A vaga na TV e o
   celular mostram ⚡ direto / 🌐 servidor. O servidor só repassa `in`/`act`/`rtc`/`ice` de um celular. Smoke: celular direto + 2º celular
