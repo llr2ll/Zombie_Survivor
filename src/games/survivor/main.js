@@ -211,7 +211,21 @@ export async function LoadGame() {
   bots = CreateBots(game, BOTS)
   // teclado: com cartas de melhoria na tela, 1/2/3 escolhem a carta (senão, trocam a arma do Atirador)
   const PICK = { carbine: 'up1', shotgun: 'up2', pistol: 'up3' }
-  BindKeyboard({ players: game.players, setInput: game.setInput, act: (id, a) => pause.isOpen() || game.act(id, game.players.get(id)?.cards && PICK[a] ? PICK[a] : a) }, KEYS)
+  // mira do mouse: o ponto do mundo debaixo do cursor (à altura do peito), a partir do boneco. Antes saía do meio da tela:
+  // com outro jogador na mesma tela, ou com a tela dividida, o tiro ia torto
+  const _ray = new THREE.Vector3(), _aim = [0, 1]
+  let views = []
+  function aimAt(mx, my) {
+    const p = game.players.get('local'), v = p && views.find((q) => q.group.members.includes(p))
+    if (!v || phase !== 'playing') return null
+    const b = renderer.domElement.getBoundingClientRect(), r = v.rect, o = v.cam.position
+    _ray.set(((mx - b.left - r.x) / r.w) * 2 - 1, 1 - ((my - b.top - r.y) / r.h) * 2, 0.5).unproject(v.cam).sub(o)
+    if (_ray.y > -1e-4) return null
+    const t = ((p.gy || 0) + 1 - o.y) / _ray.y, x = o.x + _ray.x * t - p.x, z = o.z + _ray.z * t - p.z, l = Math.hypot(x, z)
+    if (l > 0.15) { _aim[0] = x / l; _aim[1] = z / l } // cursor em cima do boneco: continua mirando para onde estava
+    return _aim
+  }
+  const kb = BindKeyboard({ players: game.players, setInput: game.setInput, act: (id, a) => pause.isOpen() || game.act(id, game.players.get(id)?.cards && PICK[a] ? PICK[a] : a) }, KEYS, aimAt)
   setInterval(notifyPhones, 1000)
   // Esc abre/fecha o menu da partida; na votação, Y e N votam pelo jogador do teclado
   // (captura antes dos outros atalhos: o N da votação não pode virar o "+1 hora" de teste)
@@ -240,6 +254,7 @@ export async function LoadGame() {
     const paused = phase === 'playing' && pause.isOpen(), gdt = paused ? 0 : dt
     if (phase === 'playing' && !paused) bots.update(dt) // só com ?bots=
     pads.update() // controles de videogame (lidos a cada quadro)
+    if (phase === 'playing' && !paused) kb.update() // mirando com o mouse: a mira acompanha o cursor
     if (!paused) game.update(dt)
     pause.update(dt) // tempo da votação
     wind.value += gdt // vento: só um uniform; o balanço acontece na GPU
@@ -266,7 +281,7 @@ export async function LoadGame() {
       split.full(camera)
     } else {
       // uma tela por grupo de jogadores; com a tela dividida cada jogador carrega menos chunks (mantém o FPS)
-      const views = split.update(list, gdt)
+      views = split.update(list, gdt)
       chunks.update(pts, views.length > 1 ? 2 : 3)
       chunks.process(1)
       hud.update(dt)
